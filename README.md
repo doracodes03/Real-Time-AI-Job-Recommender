@@ -1,58 +1,71 @@
+
 # JobAI — Hybrid AI Job Recommendation System
 
-An end-to-end job discovery application that matches a candidate's resume with relevant opportunities using content-based ranking, collaborative signals, LLM-assisted resume parsing, and live job search.
+An end-to-end AI-powered job recommendation platform that connects candidates with relevant opportunities by combining semantic search, content-based filtering, collaborative filtering, and LLM-assisted resume analysis.
 
-The project combines a React interface with a FastAPI backend and an offline feature-generation pipeline. It supports both recommendations from a prepared job dataset and live listings retrieved through JSearch.
+Built using React, FastAPI, Sentence-BERT, scikit-learn, and Google Gemini, JobAI supports personalized recommendations as well as real-time job discovery through the JSearch API.
 
-> **Project status:** Research / portfolio project. The application is designed to run locally; a public hosted demo is not currently documented.
+---
 
-## Product preview
+## Application Preview
 
-<!-- Add the two supplied screenshots to these paths in the repository. -->
-| Application interface | Recommendation architecture |
+JobAI provides an interactive interface where candidates can upload their resumes, explore personalized job recommendations, search live opportunities, and save relevant listings.
+
+![JobAI Dashboard](https://github.com/user-attachments/assets/ac073d8c-58b0-499f-b972-e8b503aec15b)
+
+## System Architecture
+
+The recommendation engine supports multiple retrieval and ranking strategies, allowing users to choose between fast recommendations, detailed content-based matching, collaborative recommendations, and real-time job discovery.
+
+![JobAI System Architecture](https://github.com/user-attachments/assets/9bc084b3-715c-4c19-b0af-f3b8c8aad397)
+
+---
+
+## Key Features
+
+- **Resume-Based Recommendations:** Extracts relevant skills, experience, education, and job preferences from candidate resumes.
+- **Semantic Job Matching:** Uses Sentence-BERT embeddings to capture contextual similarity between resumes and job descriptions.
+- **Hybrid Content Ranking:** Combines semantic similarity, TF-IDF similarity, skill overlap, and experience alignment.
+- **Collaborative Filtering:** Learns from user interactions such as clicks, saves, and applications to identify relevant opportunities.
+- **LLM-Powered Resume Parsing:** Uses Google Gemini 2.5 Flash to extract structured information from resumes.
+- **AI Match Explanations:** Generates explanations highlighting matched skills, missing skills, and improvement suggestions.
+- **Real-Time Job Search:** Retrieves live job listings through the JSearch API and ranks them against candidate profiles.
+- **Job Management:** Allows users to save jobs, explore recommendations, and navigate to original job application links.
+
+## Recommendation Modes
+
+| Mode | Description |
 |---|---|
-| ![JobAI application interface]((https://github.com/user-attachments/assets/ac073d8c-58b0-499f-b972-e8b503aec15b)) | ![Recommendation architecture]((https://github.com/user-attachments/assets/9bc084b3-715c-4c19-b0af-f3b8c8aad397)) 
+| Fast | Uses precomputed TF-IDF vectors for low-latency recommendations. |
+| Content | Performs detailed resume-to-job matching using semantic and lexical similarity, skill overlap, and experience alignment. |
+| Hybrid | Combines content-based recommendations with collaborative filtering signals. |
+| Real-Time | Fetches live job listings through JSearch and ranks them against the candidate's resume. |
+| Saved | Displays previously bookmarked job opportunities. |
 
-The interface lets a user provide resume text or upload a PDF, switch between recommendation modes, search live jobs by keyword and location, and save or apply to listings.
+## Recommendation Engine
 
-## What it does
+### 1. Content-Based Ranking
 
-- **Resume-based matching:** compares resume content with job titles, skills, and descriptions.
-- **Hybrid content ranking:** combines Sentence-BERT semantic similarity, TF-IDF similarity, skill overlap, and experience alignment.
-- **Collaborative recommendations:** uses click, save, and apply interactions to estimate job preferences from similar job interactions.
-- **Hybrid recommendations:** combines normalized content-based and collaborative scores.
-- **LLM-assisted parsing and explanations:** uses Gemini 2.5 Flash to extract structured resume details and explain why a job may match.
-- **Live job search:** fetches current listings through the JSearch API and ranks the returned results against the resume.
-- **Candidate workflow:** supports registration/login endpoints, saved jobs, pagination, and interaction logging.
-
-## Recommendation modes
-
-| Mode | How it works | When to use it |
-|---|---|---|
-| Fast | Uses precomputed TF-IDF job vectors and skips resume embedding and skill extraction. | Low-latency initial recommendations. |
-| Content | Parses resume details where possible, then applies the content-ranking pipeline. | More detailed resume-to-job matching. |
-| Hybrid | Combines content scores with collaborative-filtering scores derived from user interactions. | Personalization when interaction history exists. |
-| Real-time | Retrieves jobs from JSearch, computes resume-to-listing similarity, and reranks the returned listings. | Searching live opportunities by role and location. |
-| Saved | Retrieves jobs the user has bookmarked. | Revisiting saved opportunities. |
-
-### Content-based scoring
-
-The standard content-ranking function in `src/recommend.py` calculates:
+The primary content-ranking algorithm combines four signals:
 
 \[
 S = 0.60S_{semantic} + 0.20S_{TF-IDF} + 0.15S_{skill} + 0.05S_{experience}
 \]
 
-- **Semantic similarity (60%)** — Sentence-BERT embeddings capture contextual similarity beyond exact keyword overlap.
-- **TF-IDF similarity (20%)** — preserves lexical relevance for specific tools, technologies, and role terms.
-- **Skill overlap (15%)** — compares extracted resume and job skills using exact and semantic matching.
-- **Experience alignment (5%)** — provides a smaller signal based on candidate and role experience.
+| Component | Weight | Purpose |
+|---|---:|---|
+| Semantic Similarity | 60% | Captures contextual similarity using Sentence-BERT embeddings. |
+| TF-IDF Similarity | 20% | Identifies lexical overlap between resumes and job descriptions. |
+| Skill Overlap | 15% | Measures alignment between candidate skills and job requirements. |
+| Experience Alignment | 5% | Adds an experience-based relevance signal. |
 
-The fast endpoint deliberately skips resume embedding and skill extraction for speed; it therefore falls back to TF-IDF similarity rather than running the full weighted scoring path.
+The Fast recommendation path skips resume embedding and skill extraction, using TF-IDF similarity to reduce computation and improve response time.
 
-### Collaborative and hybrid ranking
+### 2. Collaborative Filtering
 
-Interaction events are weighted as follows:
+The collaborative recommendation engine learns from user interactions.
+
+Interaction weights:
 
 | Interaction | Weight |
 |---|---:|
@@ -60,85 +73,132 @@ Interaction events are weighted as follows:
 | Save | 2 |
 | Apply | 3 |
 
-The collaborative component builds a user–job interaction matrix and computes item-item cosine similarity. The hybrid path normalizes content and collaborative scores, then combines them:
+A user-item interaction matrix is constructed from these events. Item-item cosine similarity is then used to identify jobs related to opportunities the user has previously interacted with.
+
+### 3. Hybrid Recommendation
+
+Content-based and collaborative scores are normalized and combined:
 
 \[
 S_{hybrid} = 0.60S_{content} + 0.40S_{collaborative}
 \]
 
-When a user has no interaction history, collaborative recommendations may be empty and the hybrid result has limited personalization.
+This combines resume relevance with behavioral preferences to provide more personalized recommendations.
 
-### Real-time ranking
+For new users without interaction history, the system has limited collaborative signals.
 
-The real-time endpoint retrieves listings from JSearch, converts job descriptions into TF-IDF and Sentence-BERT representations, and ranks the returned listings against the resume. Its final ranking uses a separate 70% semantic / 30% TF-IDF combination, then scales scores relative to the highest result in that response. These displayed percentages are relative ranking scores, not calibrated probabilities of getting a job.
+### 4. Real-Time Job Retrieval and Ranking
 
-## Architecture
+The real-time recommendation pipeline:
 
-1. **Input:** resume text / uploaded resume, selected recommendation mode, or live-search keyword and location.
-2. **Preprocessing:** normalize resume and job text and prepare structured candidate information.
-3. **Feature retrieval:** load precomputed TF-IDF vectors, Sentence-BERT job embeddings, and job metadata.
-4. **Ranking:** apply the selected fast, content, collaborative, hybrid, or real-time ranking path.
-5. **LLM assistance:** Gemini can parse resume fields and generate structured match explanations.
-6. **Output:** return ranked job cards with match scores, job details, and available actions.
+1. Accepts a job title or keyword and location.
+2. Retrieves live listings through the JSearch API.
+3. Processes job descriptions and candidate resume information.
+4. Computes semantic and TF-IDF similarity.
+5. Combines the two signals using a 70:30 weighting.
+6. Ranks the retrieved listings and returns the results.
 
-### Offline preparation vs. online inference
+The displayed scores are relative ranking scores, not calibrated probabilities of getting a job.
 
-The `train.py` script prepares artifacts before the API serves recommendations. It reads the job dataset, fits a TF-IDF vectorizer, generates Sentence-BERT embeddings in batches, and saves the vectorizer, vectors, and job metadata under `artifacts/`. The API loads these artifacts at startup.
+---
 
-This keeps the main dataset vectorization work out of each recommendation request. The resume embedding is still computed at request time for the full content and real-time paths.
+## Architecture and Processing Pipeline
 
-## Technology stack
+The system follows an offline preparation and online inference approach.
 
-| Layer | Tools |
+**Offline preparation:**
+
+- Loads and preprocesses the job dataset.
+- Generates Sentence-BERT embeddings for job descriptions in batches.
+- Fits the TF-IDF vectorizer.
+- Saves generated vectors, metadata, and model artifacts.
+
+**Online inference:**
+
+- Accepts resume text or uploaded resume content.
+- Loads precomputed job representations.
+- Generates resume representations when required.
+- Calculates similarity and ranking scores.
+- Returns ranked recommendations through FastAPI.
+
+Precomputing job representations avoids repeatedly processing the entire job catalogue during recommendation requests.
+
+---
+
+## Technology Stack
+
+| Category | Technologies |
 |---|---|
-| Frontend | React, Vite, Tailwind CSS, Axios, Lucide |
-| API | Python, FastAPI, Pydantic |
-| NLP / ML | Sentence-Transformers, scikit-learn, NLTK, spaCy |
-| LLM | Google Gemini 2.5 Flash via Google Gen AI SDK |
-| Data processing | Pandas, NumPy, SciPy, Joblib |
-| Live listings | JSearch API via RapidAPI |
-| Authentication | OAuth2 bearer tokens, password hashing, JWT |
+| Frontend | React, Vite, Tailwind CSS, Axios |
+| Backend | Python, FastAPI, Pydantic |
+| NLP & ML | Sentence-Transformers, scikit-learn, NLTK, spaCy |
+| LLM Integration | Google Gemini 2.5 Flash, Google Gen AI SDK |
+| Data Processing | Pandas, NumPy, SciPy |
+| Vectorization | TF-IDF, Sentence-BERT |
+| Live Job Retrieval | JSearch API, RapidAPI |
+| Authentication | OAuth2, JWT, Password Hashing |
 
-## Repository structure
+## Repository Structure
 
 ```text
-.
-├── api.py                  # FastAPI application and recommendation endpoints
-├── train.py                # Offline TF-IDF / Sentence-BERT artifact generation
+Real-Time-AI-Job-Recommender/
+│
+├── api.py
+├── train.py
 ├── requirements.txt
+│
 ├── src/
-│   ├── recommend.py        # Content-based hybrid scoring
-│   ├── vectorize.py        # TF-IDF / Sentence-BERT utilities
-│   ├── preprocess.py       # Text preprocessing and skill extraction
-│   ├── collaborative.py    # Interaction-based recommendations
-│   ├── llm_parser.py       # Gemini resume parsing
-│   ├── llm_explainer.py    # Gemini match explanations
-│   └── auth.py             # Authentication helpers
+│   ├── recommend.py
+│   ├── vectorize.py
+│   ├── preprocess.py
+│   ├── collaborative.py
+│   ├── llm_parser.py
+│   ├── llm_explainer.py
+│   └── auth.py
+│
 ├── frontend/
 │   ├── package.json
-│   └── src/                # React application and UI components
-├── data/                   # Local dataset and interaction data (not committed)
-└── artifacts/              # Generated model/vector artifacts (not committed)
+│   └── src/
+│
+├── data/
+│
+└── artifacts/
 ```
 
-## Run locally
+## Getting Started
 
-### 1. Clone and install backend dependencies
+### Prerequisites
+
+- Python 3.10+
+- Node.js and npm
+- Google Gemini API key
+- RapidAPI key for JSearch integration
+
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/doracodes03/Real-Time-AI-Job-Recommender.git
-cd Real-Time-AI-Job-Recommender
 
+cd Real-Time-AI-Job-Recommender
+```
+
+### 2. Set Up the Backend
+
+Create and activate a virtual environment:
+
+```bash
 python -m venv .venv
 ```
 
-Activate the environment:
+Windows:
 
 ```bash
-# Windows PowerShell
-.venv\Scripts\Activate.ps1
+.venv\Scripts\activate
+```
 
-# macOS / Linux
+macOS/Linux:
+
+```bash
 source .venv/bin/activate
 ```
 
@@ -148,129 +208,133 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
-### 2. Configure environment variables
+### 3. Configure Environment Variables
 
-Create a local `.env` file:
+Create a `.env` file in the project root:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key
+JSEARCH_API_KEY=your_rapidapi_key
 ```
 
-Keep credentials out of source control. If you use JSearch, configure its RapidAPI key through an environment variable in the backend rather than placing it in source code.
+Never commit API keys or other credentials to the repository.
 
-### 3. Add the job dataset
+### 4. Prepare the Job Dataset
 
-Download the dataset used by the project:
+Download the dataset:
 
 [Job Description Dataset — Kaggle](https://www.kaggle.com/datasets/ravindrasinghrana/job-description-dataset)
 
-Place the CSV at:
+Place the dataset at:
 
 ```text
 data/job_descriptions.csv
 ```
 
-The training script expects job fields such as `Job Title`, `Job Description`, `Experience`, and a skills column (`skills` or `Skills`). It also uses company and location metadata when available.
+Ensure the dataset contains the job description, title, experience, and skills fields expected by the preprocessing pipeline.
 
-### 4. Generate recommendation artifacts
+### 5. Generate Model Artifacts
 
-Run this once after adding the dataset:
+Run the training and preprocessing script:
 
 ```bash
 python train.py
 ```
 
-The script creates the `artifacts/` directory containing the TF-IDF vectorizer, TF-IDF job vectors, Sentence-BERT embeddings, and job metadata. The training process can take time and memory because it generates embeddings for the dataset.
+This generates the TF-IDF vectorizer, job embeddings, and associated metadata required by the recommendation engine.
 
-### 5. Start the backend
+### 6. Start the Backend
 
 ```bash
 uvicorn api:app --reload
 ```
 
-API documentation is available at:
+Backend:
+
+`http://localhost:8000`
+
+Interactive API documentation:
 
 `http://localhost:8000/docs`
 
-Health check:
+### 7. Start the Frontend
 
-`http://localhost:8000/health`
-
-### 6. Start the frontend
-
-Open a second terminal:
+Open another terminal:
 
 ```bash
 cd frontend
+
 npm install
+
 npm run dev
 ```
 
-Open the local URL printed by Vite in the terminal.
-
-## API overview
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/health` | Check API and loaded model status |
-| POST | `/recommend/fast` | Low-latency TF-IDF recommendations |
-| POST | `/recommend/content` | Content-based recommendations |
-| GET | `/recommend/collaborative/{user_id}` | Collaborative recommendations |
-| POST | `/recommend/hybrid/{user_id}` | Combined content + collaborative ranking |
-| POST | `/recommend/realtime/{user_id}` | Live JSearch retrieval and ranking |
-| POST | `/recommend/explain` | Generate a structured match explanation |
-| GET | `/recommend/saved/{user_id}` | Retrieve saved jobs |
-| POST | `/interaction` | Log click, save, or apply interaction |
-| POST | `/register` | Register a user |
-| POST | `/login` | Authenticate and return a bearer token |
-| GET | `/users/me` | Retrieve the authenticated user |
-
-Interactive request schemas are available in the FastAPI Swagger UI at `/docs`.
-
-## Evaluation
-
-The repository includes an evaluation helper in `src/evaluate.py` for comparing recommendation approaches using Precision@5 and qualitative examples. The evaluation code expects a job dataframe with the fields used by the evaluator.
-
-Example invocation (from the repository root):
-
-```python
-import pandas as pd
-from src.evaluate import run_evaluation
-
-jobs_df = pd.read_csv("data/jobs.csv")
-run_evaluation(jobs_df)
-```
-
-Use a held-out dataset for comparisons and keep the same candidate queries across model variants. Report the evaluation dataset, split strategy, and measured results alongside any performance claims. Do not interpret ranking scores as calibrated probabilities.
-
-## Engineering decisions and limitations
-
-- **Precomputed vectors:** job-side vectors are generated offline to avoid repeatedly embedding the full job catalogue during requests.
-- **Chunked embedding generation:** `train.py` processes job descriptions in batches to reduce peak memory usage.
-- **Fast-path fallback:** the fast endpoint skips expensive resume embedding and skill extraction. This improves response time but trades away semantic and structured-skill signals.
-- **LLM fallback:** resume parsing and explanations have fallback behavior when the Gemini key is missing or LLM output cannot be parsed. Fallback values are not equivalent to a successful LLM parse.
-- **Collaborative cold start:** collaborative ranking depends on recorded interactions; new users have little or no behavioral signal.
-- **Local persistence:** interaction history is stored in a local CSV file in this implementation, which is suitable for a prototype but not a concurrent production database.
-- **Live API dependency:** real-time search depends on JSearch availability, quota, and credentials.
-
-## Security note
-
-Do not commit API keys, tokens, or local `.env` files. Store third-party credentials in environment variables and rotate any credential that has previously been committed to a public repository.
-
-## Future improvements
-
-- Move interaction storage from CSV to a transactional database.
-- Add automated tests for ranking, API validation, and LLM fallback behavior.
-- Add latency and retrieval-quality benchmarks with reproducible test queries.
-- Add configurable timeouts, retries, and caching around external API calls.
-- Calibrate recommendation scores before presenting them as percentages.
-- Add deployment configuration and a hosted demo with documented operational safeguards.
-
-## Author
-
-**Dorothy Biswas**  
-GitHub: [@doracodes03](https://github.com/doracodes03)
+Open the local URL displayed by Vite.
 
 ---
 
-*Built to explore explainable, personalized, and latency-aware AI job recommendations.*
+## API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | Backend health check |
+| POST | `/recommend/fast` | Fast TF-IDF recommendations |
+| POST | `/recommend/content` | Content-based recommendations |
+| GET | `/recommend/collaborative/{user_id}` | Collaborative recommendations |
+| POST | `/recommend/hybrid/{user_id}` | Hybrid recommendations |
+| POST | `/recommend/realtime/{user_id}` | Real-time job search |
+| POST | `/recommend/explain` | LLM-generated match explanations |
+| GET | `/recommend/saved/{user_id}` | Retrieve saved jobs |
+| POST | `/interaction` | Record user interactions |
+| POST | `/register` | User registration |
+| POST | `/login` | User authentication |
+| GET | `/users/me` | Retrieve authenticated user |
+
+For request parameters and response schemas, refer to the interactive Swagger documentation at `/docs`.
+
+---
+
+## Evaluation
+
+The repository includes an evaluation helper for comparing recommendation approaches using Precision@5 and qualitative examples.
+
+Evaluation considerations include:
+
+- Relevance of the top-ranked job recommendations.
+- Alignment between resume skills and job requirements.
+- Differences between lexical and semantic retrieval.
+- Impact of collaborative signals on personalized ranking.
+
+Recommendation scores should be interpreted as ranking signals rather than guaranteed job suitability probabilities.
+
+## Engineering Decisions and Limitations
+
+- **Precomputed Job Embeddings:** Job-side representations are generated offline to avoid repeated vectorization during inference.
+- **Batch Processing:** Job embeddings are generated in batches to manage memory consumption.
+- **Fast Recommendation Path:** Uses TF-IDF similarity instead of the full semantic and skill-based pipeline to reduce computation.
+- **LLM Fallback:** Resume parsing and explanation functions include fallback behavior when Gemini credentials are unavailable or output parsing fails.
+- **Collaborative Cold Start:** New users have limited behavioral information, reducing the effectiveness of collaborative recommendations.
+- **Local Interaction Storage:** Interaction events are persisted using CSV files, suitable for a prototype but not ideal for concurrent production workloads.
+- **External API Dependency:** Real-time job retrieval depends on JSearch API availability, credentials, and usage quotas.
+
+## Future Improvements
+
+- Migrate interaction storage to PostgreSQL.
+- Introduce automated tests for recommendation ranking and API endpoints.
+- Add caching and more robust external API failure handling.
+- Benchmark retrieval quality and end-to-end inference latency.
+- Calibrate recommendation scores.
+- Introduce a hosted deployment with production monitoring.
+
+---
+
+## Author
+
+**Dorothy Biswas**
+
+- GitHub: [@doracodes03](https://github.com/doracodes03)
+- Repository: [Real-Time AI Job Recommender](https://github.com/doracodes03/Real-Time-AI-Job-Recommender)
+
+---
+
+*Building personalized, explainable, and latency-aware AI-powered job recommendations.*
