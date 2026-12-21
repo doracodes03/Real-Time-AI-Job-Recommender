@@ -11,9 +11,7 @@ The project combines a React interface with a FastAPI backend and an offline fea
 <!-- Add the two supplied screenshots to these paths in the repository. -->
 | Application interface | Recommendation architecture |
 |---|---|
-| ![JobAI application interface](docs/images/jobai-dashboard.webp) | ![Recommendation architecture](docs/images/recommendation-architecture.webp) |<img width="1600" height="894" alt="IMG-20260422-WA0034" src="https://github.com/user-attachments/assets/ac073d8c-58b0-499f-b972-e8b503aec15b" />
-<img width="1088" height="926" alt="image_b2fb3276-d0f1-43a1-a8e8-903e3c04c221" src="https://github.com/user-attachments/assets/9bc084b3-715c-4c19-b0af-f3b8c8aad397" />
-
+| ![JobAI application interface]((https://github.com/user-attachments/assets/ac073d8c-58b0-499f-b972-e8b503aec15b)) | ![Recommendation architecture]((https://github.com/user-attachments/assets/9bc084b3-715c-4c19-b0af-f3b8c8aad397)) 
 
 The interface lets a user provide resume text or upload a PDF, switch between recommendation modes, search live jobs by keyword and location, and save or apply to listings.
 
